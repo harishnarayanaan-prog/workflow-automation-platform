@@ -1,0 +1,22 @@
+id: llm-summary
+name: Offline LLM Summary
+description: Summarizes an incident report using the deterministic MockLLMProvider ("mock, no LLM").
+trigger:
+  type: manual
+steps:
+  - id: prepare_prompt
+    type: transform
+    params:
+      template: "Incident {{ trigger.payload.title }}: {{ trigger.payload.details }}"
+  - id: summarize
+    type: llm
+    depends_on: [prepare_prompt]
+    params:
+      system: "Summarize the incident in one sentence."
+      prompt: "{{ steps.prepare_prompt.output.result }}"
+      max_tokens: 200
+  - id: save_summary
+    type: log
+    depends_on: [summarize]
+    params:
+      message: "{{ steps.summarize.output.text }}"

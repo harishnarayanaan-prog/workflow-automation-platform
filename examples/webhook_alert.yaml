@@ -1,0 +1,29 @@
+id: webhook-alert
+name: Webhook Alert Router
+description: Validates incoming webhook severity, branches on high severity, and logs an alert.
+trigger:
+  type: webhook
+steps:
+  - id: normalize
+    type: transform
+    params:
+      template: "service={{ trigger.payload.service }} severity={{ trigger.payload.severity }}"
+  - id: is_critical
+    type: condition
+    depends_on: [normalize]
+    params:
+      left: "{{ trigger.payload.severity }}"
+      op: "=="
+      right: "critical"
+  - id: page_oncall
+    type: notify
+    depends_on: [is_critical]
+    when: "steps.is_critical.output.matched == true"
+    params:
+      message: "CRITICAL ALERT: {{ steps.normalize.output.result }}"
+  - id: record_info
+    type: log
+    depends_on: [is_critical]
+    when: "steps.is_critical.output.matched == false"
+    params:
+      message: "INFO EVENT: {{ steps.normalize.output.result }}"

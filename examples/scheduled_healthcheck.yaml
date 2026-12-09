@@ -1,0 +1,30 @@
+id: scheduled-healthcheck
+name: Scheduled Health Check
+description: Periodically checks an external HTTP health endpoint (mocked in tests) and logs status.
+trigger:
+  type: schedule
+  interval_seconds: 60
+steps:
+  - id: ping
+    type: http_request
+    retry:
+      max_attempts: 2
+      backoff_seconds: 0.5
+      backoff_multiplier: 2.0
+    params:
+      method: GET
+      url: "https://status.example.com/health"
+      allowed_domains: ["status.example.com"]
+  - id: check_ok
+    type: condition
+    depends_on: [ping]
+    params:
+      left: "{{ steps.ping.output.status_code }}"
+      op: "=="
+      right: 200
+  - id: log_healthy
+    type: log
+    depends_on: [check_ok]
+    when: "steps.check_ok.output.matched == true"
+    params:
+      message: "Healthcheck OK: {{ steps.ping.output.status_code }}"
