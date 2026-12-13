@@ -9,9 +9,11 @@
 ## 2. SSRF Protection (`http_request`)
 
 - Only `http` and `https` schemes are permitted (`file://`, `ftp://`, etc. are blocked).
+- URLs containing userinfo (`user:pass@host`) and non-standard ports (anything other than `80` / `443`, unless explicitly overridden) are blocked.
 - Literal `localhost` and `.localhost` hostnames are blocked.
-- Hostnames are resolved via DNS before connecting, and every resolved IP is checked against loopback, private, link-local (`169.254.0.0/16` cloud metadata), CGNAT (`100.64.0.0/10`), multicast, reserved, and unspecified ranges.
-- Automatic HTTP redirects are disabled; every `Location` redirect target is re-validated before following.
+- Legacy IPv4 notations (decimal like `2130706433`, octal like `0177.0.0.1`) and IPv4-mapped IPv6 addresses (`::ffff:127.0.0.1`) are normalized and checked.
+- **DNS-rebinding mitigation (IP pinning):** `resolve_and_pin_http_url` resolves DNS once, validates every returned IP against loopback, private, link-local (`169.254.0.0/16` cloud metadata), CGNAT (`100.64.0.0/10`), multicast, reserved, and unspecified ranges, and connects directly to the pinned IP while preserving the original `Host` header and TLS `sni_hostname` extension. Note: OS-level DNS pinning is verified with a fake resolver + `MockTransport` (`Mock-verified`), not live external HTTPS endpoints.
+- Automatic HTTP redirects are disabled; every `Location` redirect target is re-resolved, re-validated, and re-pinned before following (up to `max_redirects`).
 - Optional `allowed_domains` allowlist and `max_bytes` response size limit are enforced.
 
 ## 3. Webhook Authentication & Idempotency
